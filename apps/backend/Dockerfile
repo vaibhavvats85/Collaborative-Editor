@@ -4,6 +4,8 @@ FROM node:18-alpine AS builder
 WORKDIR /app
 
 COPY package*.json ./
+ENV OPENAI_API_KEY="llama-production"
+ENV MODEL_HOST=http://model-runner.docker.internal/engines/v1
 RUN npm install --production=false
 
 COPY . .
