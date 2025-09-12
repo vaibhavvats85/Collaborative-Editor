@@ -15,7 +15,7 @@ export class AgentExecuter {
       model: "ai/llama3.2", // model inside Docker
       openAIApiKey: process.env.OPENAI_API_KEY, // not used for local models, but required by client
       configuration: {
-        baseURL: "http://localhost:12434/engines/v1", // Docker runtime endpoint
+        baseURL: process.env.MODEL_HOST, // Docker runtime endpoint
       },
     });
     this.modelMap = {

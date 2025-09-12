@@ -127,4 +127,6 @@ wss.on("connection", (ws) => {
   });
 });
 
-server.listen(4000, () => console.log("CRDT server listening on :4000"));
+server.listen(4000, "0.0.0.0", () =>
+  console.log("CRDT server listening on :4000")
+);
