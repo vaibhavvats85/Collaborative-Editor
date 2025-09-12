@@ -1,5 +1,5 @@
 # Base image with vLLM and CPU runtime
-FROM vllm/vllm-openai:latest-cpu
+FROM openeuler/vllm-cpu:latest
 
 # Set working directory
 WORKDIR /app
