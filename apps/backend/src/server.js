@@ -1,18 +1,73 @@
 // server_crdt.js
-const express = require("express");
-const http = require("http");
-const WebSocket = require("ws");
-const Automerge = require("automerge");
+import express from "express";
+import http, { get } from "http";
+import { WebSocketServer } from "ws";
+import Automerge from "automerge";
+import { AgentExecuter } from "./agents/executor.js";
+import cors from "cors";
+import dotenv from "dotenv";
+import { getCreateTaskPrompt } from "./prompts/CreateTasks.js";
 
+dotenv.config();
+// Enable CORS for all routes
 const app = express();
+app.use(cors());
+
 const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
+const wss = new WebSocketServer({ server });
 
 /*
   Simple room-based doc sync:
   - Maintain one Automerge doc per room in memory (persist to disk/DB in prod).
   - Broadcast changes (Automerge binary) to others.
 */
+
+app.get("/health", (req, res) => {
+  res.send("OK");
+});
+
+app.post("/call/agent", express.json(), async (req, res) => {
+  try {
+    const { input } = req.body;
+    if (!input) {
+      return res.status(400).json({ error: "Missing agent or input" });
+    }
+    try {
+      const agentExecuter = new AgentExecuter();
+      await agentExecuter.init();
+      const output = await agentExecuter.run(input);
+      res.json({ output });
+    } catch (err) {
+      console.error("Agent execution error:", err);
+      res.status(500).json({ error: "Agent execution failed" });
+    }
+  } catch (error) {
+    console.error("Call agent error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+app.post("/create/tasks", express.json(), async (req, res) => {
+  try {
+    const { feature, maxTasks, model } = req.body;
+    if (!feature || !model) {
+      return res.status(400).json({ error: "Missing agent or input" });
+    }
+    try {
+      const prompt = getCreateTaskPrompt(feature, maxTasks || 6);
+      const agentExecuter = new AgentExecuter();
+      await agentExecuter.init();
+      const output = await agentExecuter.invokeModel(prompt, model);
+      res.json({ output });
+    } catch (err) {
+      console.error("Model execution error:", err);
+      res.status(500).json({ error: "Model execution failed" });
+    }
+  } catch (error) {
+    console.error("Call Model error:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 const docs = {}; // roomId -> { doc, history? }
 
@@ -54,6 +109,15 @@ wss.on("connection", (ws) => {
         wss.clients.forEach((client) => {
           if (client !== ws && client.readyState === WebSocket.OPEN) {
             client.send(JSON.stringify({ type: "sync", binary: outBinary }));
+          }
+        });
+      } else if (parsed.type === "task_update") {
+        // Broadcast task updates to all clients in the same room
+        wss.clients.forEach((client) => {
+          if (client !== ws && client.readyState === WebSocket.OPEN) {
+            client.send(
+              JSON.stringify({ type: "task_update_sync", items: parsed.items })
+            );
           }
         });
       }
